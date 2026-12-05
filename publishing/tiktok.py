@@ -14,7 +14,8 @@ RETRY_WAIT = 3600  # 1 hour
 def post_video(video_path: str, caption: str, channel: str) -> str:
     """Posts a video to TikTok. Returns post_id (string)."""
     headers = {"Authorization": f"Bearer {settings.TIKTOK_ACCESS_TOKEN}"}
-    caption_trimmed = caption[:150]
+    suffix = f" #{channel} #clip #shorts"
+    caption_built = (caption + suffix)[:150]
 
     for attempt in range(MAX_RETRIES):
         try:
@@ -24,7 +25,7 @@ def post_video(video_path: str, caption: str, channel: str) -> str:
                 headers=headers,
                 json={
                     "post_info": {
-                        "title": caption_trimmed,
+                        "title": caption_built,
                         "privacy_level": "PUBLIC_TO_EVERYONE",
                     },
                     "source_info": {"source": "FILE_UPLOAD"},

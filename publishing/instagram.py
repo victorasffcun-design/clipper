@@ -9,11 +9,17 @@ PUBLISH_URL = "https://graph.facebook.com/v18.0/me/media_publish"
 
 MAX_RETRIES = 3
 RETRY_WAIT = 3600  # 1 hour
+POLL_INTERVAL = 15  # seconds
+POLL_MAX = 20       # up to ~5 minutes
 
 
 def post_reel(video_path: str, caption: str, channel: str) -> str:
-    """Posts a Reel to Instagram. Returns post_id (string)."""
+    """Posts a Reel to Instagram. Returns post_id (string).
+    video_path deve ser URL pública acessível pela Graph API.
+    """
     headers = {"Authorization": f"Bearer {settings.INSTAGRAM_ACCESS_TOKEN}"}
+    suffix = f" #{channel} #clip #shorts"
+    caption_built = (caption + suffix)[:150]
 
     for attempt in range(MAX_RETRIES):
         try:
@@ -24,13 +30,27 @@ def post_reel(video_path: str, caption: str, channel: str) -> str:
                 params={
                     "video_url": video_path,
                     "media_type": "REELS",
-                    "caption": caption,
+                    "caption": caption_built,
                 },
             )
             container_resp.raise_for_status()
             creation_id = container_resp.json()["id"]
 
-            # Step 2: Publish the container
+            # Step 2: Poll until container status == FINISHED
+            for _ in range(POLL_MAX):
+                time.sleep(POLL_INTERVAL)
+                poll_resp = requests.get(
+                    f"https://graph.facebook.com/v18.0/{creation_id}",
+                    params={
+                        "fields": "status_code",
+                        "access_token": settings.INSTAGRAM_ACCESS_TOKEN,
+                    },
+                )
+                poll_resp.raise_for_status()
+                if poll_resp.json().get("status_code") == "FINISHED":
+                    break
+
+            # Step 3: Publish the container
             publish_resp = requests.post(
                 PUBLISH_URL,
                 headers=headers,
