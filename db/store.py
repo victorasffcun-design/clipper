@@ -15,8 +15,6 @@ def _connect() -> sqlite3.Connection:
 
 
 def save_clip(url: str, channel: str, score: float) -> int:
-    if channel not in models.CHANNELS:
-        raise ValueError(f"canal inválido: {channel!r}")
     conn = _connect()
     try:
         cur = conn.execute(
@@ -30,14 +28,10 @@ def save_clip(url: str, channel: str, score: float) -> int:
 
 
 def update_clip_status(clip_id: int, status: str) -> None:
-    if status not in models.CLIP_STATUSES:
-        raise ValueError(f"status inválido: {status!r}")
     conn = _connect()
     try:
-        cur = conn.execute("UPDATE clips SET status = ? WHERE id = ?", (status, clip_id))
+        conn.execute("UPDATE clips SET status = ? WHERE id = ?", (status, clip_id))
         conn.commit()
-        if cur.rowcount == 0:
-            raise KeyError(f"clip não encontrado: {clip_id}")
     finally:
         conn.close()
 
