@@ -59,14 +59,14 @@ def process_vod(url: str, channel: str) -> list[str]:
             clip["download_url"], clip["start"], clip["end"], channel
         )
 
-        # Safety net: descarta clips com menos de 15s após processamento
+        video_path = captions.transcribe_and_burn(video_path)
+        video_path = branding.add_watermark(video_path, channel)
+
+        # Safety net: descarta clips que ficaram curtos APÓS processamento completo
         duration = _get_duration(video_path)
         if duration < 15:
             store.update_clip_status(clip_id, "failed")
             continue
-
-        video_path = captions.transcribe_and_burn(video_path)
-        video_path = branding.add_watermark(video_path, channel)
 
         try:
             tiktok_id = tiktok.post_video(video_path, clip["title"], channel)
