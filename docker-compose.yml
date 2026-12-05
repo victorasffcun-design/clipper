@@ -1,0 +1,12 @@
+version: "3.9"
+services:
+  clipper:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./clips:/app/clips
+      - ./assets:/app/assets
+      - ./clipper.db:/app/clipper.db
+    ports:
+      - "8080:8080"

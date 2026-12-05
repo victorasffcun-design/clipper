@@ -85,3 +85,7 @@ def process_vod(url: str, channel: str) -> list[str]:
 
 # Alias mantido para compatibilidade com o brief do controller
 run_vod = process_vod
+
+
+if __name__ == "__main__":
+    print("Clipper ready. Use run_vod(url, channel) to process a VOD.")

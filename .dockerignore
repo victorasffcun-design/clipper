@@ -1,0 +1,6 @@
+.env
+*.db
+clips/
+__pycache__/
+.superpowers/
+tests/
