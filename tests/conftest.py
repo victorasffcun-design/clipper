@@ -72,6 +72,7 @@ def mock_bot(monkeypatch):
             msg.message_id = 42
             self.bot = MagicMock()
             self.bot.send_message = AsyncMock(return_value=msg)
+            self.bot.send_video = AsyncMock(return_value=msg)
             self.updater = _MockUpdater(self)
 
         def add_handler(self, handler):

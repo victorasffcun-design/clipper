@@ -1,4 +1,5 @@
 import asyncio
+import os
 import threading
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
@@ -14,12 +15,13 @@ _pending_results: dict[int, str] = {}
 
 async def _run_review(
     clip_id: int,
+    video_path: str,
     title: str,
     score: float,
     channel: str,
     timeout_s: int,
 ) -> None:
-    """Sends the review message to Telegram and waits for a callback or timeout."""
+    """Initializes the app, sends the clip for review, waits for a callback or timeout."""
 
     async def _callback_handler(
         update: Update, context: ContextTypes.DEFAULT_TYPE
@@ -40,24 +42,36 @@ async def _run_review(
         InlineKeyboardButton("✅ Aprovar", callback_data=f"approve_{clip_id}"),
         InlineKeyboardButton("❌ Rejeitar", callback_data=f"reject_{clip_id}"),
     ]]
-    text = (
+    caption = (
         f"📹 [{channel.upper()}] — {title}\n"
         f"⭐ Score: {score}/100\n\n"
         f"Postando automaticamente em {timeout_s // 60}min se não responder."
     )
-    await app.bot.send_message(
-        chat_id=settings.TELEGRAM_CHAT_ID,
-        text=text,
-        reply_markup=InlineKeyboardMarkup(keyboard),
-    )
+    reply_markup = InlineKeyboardMarkup(keyboard)
 
+    # Initialize before any bot call (PTB 20.x requirement).
     await app.initialize()
     await app.start()
     await app.updater.start_polling()
 
+    if os.path.isfile(video_path):
+        with open(video_path, "rb") as fh:
+            await app.bot.send_video(
+                chat_id=settings.TELEGRAM_CHAT_ID,
+                video=fh,
+                caption=caption,
+                reply_markup=reply_markup,
+            )
+    else:
+        await app.bot.send_message(
+            chat_id=settings.TELEGRAM_CHAT_ID,
+            text=caption,
+            reply_markup=reply_markup,
+        )
+
     # Wait for a callback (or let timeout expire).
     event = _pending_events[clip_id]
-    loop = asyncio.get_event_loop()
+    loop = asyncio.get_running_loop()
     await loop.run_in_executor(None, lambda: event.wait(timeout_s))
 
     await app.updater.stop()
@@ -83,7 +97,7 @@ def send_for_review(
     _pending_events[clip_id] = event
     _pending_results.pop(clip_id, None)
 
-    asyncio.run(_run_review(clip_id, title, score, channel, timeout_s))
+    asyncio.run(_run_review(clip_id, video_path, title, score, channel, timeout_s))
 
     _pending_events.pop(clip_id, None)
     result = _pending_results.pop(clip_id, "approved")
