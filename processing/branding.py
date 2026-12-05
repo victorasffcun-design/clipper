@@ -10,19 +10,18 @@ VALID_CHANNELS = ["games", "irl", "ufc"]
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
-def add_watermark(video_path: str, channel: str, out_path: str) -> str:
+def add_watermark(video_path: str, channel: str) -> str:
     """Adiciona watermark do canal no canto superior direito do vídeo.
 
-    Se o arquivo de watermark não existir, copia o vídeo para out_path sem
-    sobreposição.
+    O arquivo de saída é salvo em ``{dirname(video_path)}/watermarked_{basename(video_path)}``.
+    Se o arquivo de watermark não existir, copia o vídeo para out_path sem sobreposição.
 
     Args:
         video_path: caminho do vídeo de entrada.
         channel: canal (``"games"``, ``"irl"`` ou ``"ufc"``).
-        out_path: caminho do vídeo de saída com watermark.
 
     Returns:
-        ``out_path`` com (ou sem) watermark.
+        Caminho do vídeo com (ou sem) watermark.
 
     Raises:
         ValueError: se ``channel`` não for um dos canais válidos.
@@ -31,6 +30,9 @@ def add_watermark(video_path: str, channel: str, out_path: str) -> str:
         raise ValueError(
             f"Canal inválido: '{channel}'. Deve ser um de {VALID_CHANNELS}."
         )
+
+    p = Path(video_path)
+    out_path = str(p.parent / f"watermarked_{p.name}")
 
     watermark_path = _PROJECT_ROOT / "assets" / f"watermark_{channel}.png"
 

@@ -26,19 +26,22 @@ def _segments_to_srt(segments: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def transcribe_and_burn(video_path: str, out_path: str, lang: str = "pt") -> str:
+def transcribe_and_burn(video_path: str, lang: str = "pt") -> str:
     """Transcreve o vídeo com Whisper e faz burn-in das legendas via FFmpeg.
 
+    O arquivo de saída é salvo em ``{dirname(video_path)}/captioned_{basename(video_path)}``.
     Se qualquer etapa falhar, retorna ``video_path`` original sem legenda.
 
     Args:
         video_path: caminho do vídeo de entrada.
-        out_path: caminho do vídeo de saída com legendas.
         lang: código de idioma para o Whisper (padrão "pt").
 
     Returns:
-        ``out_path`` com legendas gravadas, ou ``video_path`` em caso de erro.
+        Caminho do vídeo com legendas, ou ``video_path`` em caso de erro.
     """
+    p = Path(video_path)
+    out_path = str(p.parent / f"captioned_{p.name}")
+
     try:
         model = whisper.load_model("base")
         result = model.transcribe(video_path, language=lang)

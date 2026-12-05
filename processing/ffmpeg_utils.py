@@ -9,18 +9,19 @@ import requests
 from config import settings
 
 
-def download_and_crop(url: str, start: float, end: float, out_path: str) -> str:
-    """Baixa o vídeo da URL, recorta para 9:16 (1080x1920) e salva em out_path.
+def download_and_crop(url: str, start: float, end: float, channel: str) -> str:
+    """Baixa o vídeo da URL, recorta para 9:16 (1080x1920) e salva em CLIPS_DIR.
+
+    O arquivo de saída é salvo em ``{CLIPS_DIR}/{channel}/processed_{tmp_name}``.
 
     Args:
         url: URL do vídeo a baixar.
-        start: segundo de início do clip (não usado no corte de aspect ratio,
-               mas preservado para uso futuro).
-        end: segundo de fim do clip.
-        out_path: caminho de saída do arquivo processado.
+        start: segundo de início do clip (preservado para uso futuro).
+        end: segundo de fim do clip (preservado para uso futuro).
+        channel: canal de destino (define o subdiretório de saída).
 
     Returns:
-        Caminho absoluto do arquivo de saída.
+        Caminho do arquivo processado.
     """
     response = requests.get(url, stream=True)
     response.raise_for_status()
@@ -28,6 +29,10 @@ def download_and_crop(url: str, start: float, end: float, out_path: str) -> str:
     with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp:
         tmp.write(response.content)
         tmp_path = tmp.name
+
+    out_dir = Path(settings.CLIPS_DIR) / channel
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = str(out_dir / f"processed_{Path(tmp_path).name}")
 
     try:
         subprocess.run(
