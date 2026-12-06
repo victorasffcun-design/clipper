@@ -88,4 +88,22 @@ run_vod = process_vod
 
 
 if __name__ == "__main__":
-    print("Clipper ready. Use run_vod(url, channel) to process a VOD.")
+    import time
+    import threading
+    from http.server import HTTPServer, BaseHTTPRequestHandler
+
+    class HealthHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"OK")
+        def log_message(self, *args):
+            pass  # silencia logs de acesso
+
+    def _serve():
+        HTTPServer(("0.0.0.0", 8080), HealthHandler).serve_forever()
+
+    threading.Thread(target=_serve, daemon=True).start()
+    print("Clipper ready on :8080. Use run_vod(url, channel) to process a VOD.")
+    while True:
+        time.sleep(3600)
