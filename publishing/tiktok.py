@@ -8,7 +8,7 @@ from config import settings
 INIT_URL = "https://open.tiktokapis.com/v2/post/publish/video/init/"
 STATUS_URL = "https://open.tiktokapis.com/v2/post/publish/status/fetch/"
 
-CHUNK_SIZE = 10485760  # 10 MB
+MAX_SINGLE_CHUNK = 64 * 1024 * 1024  # TikTok Direct Post: 64 MB max single-chunk
 MAX_RETRIES = 3
 RETRY_WAIT = 3600  # 1 hour
 POLL_MAX = 10
@@ -24,7 +24,8 @@ def post_video(video_path: str, caption: str, channel: str) -> str:
     with open(video_path, "rb") as fh:
         video_bytes = fh.read()
     video_size = len(video_bytes)
-    total_chunk_count = math.ceil(video_size / CHUNK_SIZE) or 1
+    # Phase 1: single-chunk upload (chunk_size must equal video_size per TikTok API)
+    total_chunk_count = 1
 
     for attempt in range(MAX_RETRIES):
         try:
@@ -43,7 +44,7 @@ def post_video(video_path: str, caption: str, channel: str) -> str:
                     "source_info": {
                         "source": "FILE_UPLOAD",
                         "video_size": video_size,
-                        "chunk_size": CHUNK_SIZE,
+                        "chunk_size": video_size,
                         "total_chunk_count": total_chunk_count,
                     },
                 },
