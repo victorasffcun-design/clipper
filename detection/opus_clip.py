@@ -4,10 +4,10 @@ import requests
 
 from config import settings
 
-API_BASE = "https://api.opus.pro/v1/clips"
-POLL_INTERVAL_S = 10
-MIN_DURATION_S = 25
-MAX_DURATION_S = 50
+API_BASE = "https://api.opus.pro"
+POLL_INTERVAL_S = 15
+MIN_DURATION_MS = 25_000
+MAX_DURATION_MS = 50_000
 
 
 def _headers() -> dict:
@@ -15,33 +15,77 @@ def _headers() -> dict:
 
 
 def submit_vod(url: str) -> str:
-    """Envia o VOD para a Opus Clip e retorna o job_id."""
-    response = requests.post(API_BASE, json={"video_url": url}, headers=_headers(), timeout=30)
+    """Envia o VOD para a Opus Clip e retorna o projectId."""
+    response = requests.post(
+        f"{API_BASE}/api/clip-projects",
+        json={"videoUrl": url},
+        headers=_headers(),
+        timeout=30,
+    )
     response.raise_for_status()
-    return response.json()["job_id"]
+    return response.json()["projectId"]
 
 
-def poll_job(job_id: str, timeout_s: int = 300) -> list[dict]:
-    """Consulta o job a cada 10s até ficar pronto; retorna clips por score desc."""
+def poll_project(project_id: str, timeout_s: int = 600) -> None:
+    """Aguarda o projeto concluir; levanta TimeoutError ou RuntimeError se travar."""
     deadline = time.monotonic() + timeout_s
     while True:
-        response = requests.get(f"{API_BASE}/{job_id}", headers=_headers(), timeout=30)
+        response = requests.get(
+            f"{API_BASE}/api/clip-projects/{project_id}",
+            headers=_headers(),
+            timeout=30,
+        )
         response.raise_for_status()
         body = response.json()
-        if body["status"] == "done":
-            return sorted(body["clips"], key=lambda c: c["score"], reverse=True)
+        stage = body.get("stage", "")
+        if stage == "COMPLETE":
+            return
+        if stage == "STALLED":
+            raise RuntimeError(f"Opus Clip projeto {project_id} travado (STALLED)")
         if time.monotonic() >= deadline:
-            raise TimeoutError(f"Opus Clip job {job_id} não terminou em {timeout_s}s")
+            raise TimeoutError(
+                f"Opus Clip projeto {project_id} não terminou em {timeout_s}s (stage={stage})"
+            )
         time.sleep(POLL_INTERVAL_S)
 
 
-def get_clips(url: str, min_score: float = 60.0, max_clips: int = 3) -> list[dict]:
-    """Submete o VOD e devolve até max_clips com score >= min_score e duração 25–50s."""
-    job_id = submit_vod(url)
-    clips = poll_job(job_id)
-    selected = [
-        c for c in clips
-        if c["score"] >= min_score
-        and MIN_DURATION_S <= (c["end"] - c["start"]) <= MAX_DURATION_S
-    ]
-    return selected[:max_clips]
+def fetch_clips(project_id: str) -> list[dict]:
+    """Retorna todos os clips exportáveis do projeto."""
+    response = requests.get(
+        f"{API_BASE}/api/exportable-clips",
+        params={"q": "findByProjectId", "projectId": project_id, "pageSize": 20},
+        headers=_headers(),
+        timeout=30,
+    )
+    response.raise_for_status()
+    return response.json()
+
+
+def get_clips(url: str, max_clips: int = 3) -> list[dict]:
+    """Submete o VOD e devolve até max_clips com duração 25–50s, no formato esperado pelo runner."""
+    project_id = submit_vod(url)
+    poll_project(project_id)
+    raw = fetch_clips(project_id)
+
+    result = []
+    for i, clip in enumerate(raw):
+        dur_ms = clip.get("durationMs", 0)
+        if not (MIN_DURATION_MS <= dur_ms <= MAX_DURATION_MS):
+            continue
+        # timeRanges está em ms (apesar do nome); converte para segundos
+        time_ranges = clip.get("timeRanges") or []
+        start_s = time_ranges[0][0] / 1000 if time_ranges else 0.0
+        end_s = time_ranges[0][1] / 1000 if time_ranges else dur_ms / 1000
+        result.append(
+            {
+                "download_url": clip.get("uriForExport", ""),
+                "score": 100 - i * 10,  # Opus Clip retorna por relevância; ranking vira score proxy
+                "title": clip.get("title") or f"Clip {i + 1}",
+                "start": start_s,
+                "end": end_s,
+            }
+        )
+        if len(result) >= max_clips:
+            break
+
+    return result
