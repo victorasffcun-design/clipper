@@ -52,10 +52,11 @@ def test_pipeline_rejects_clip(full_pipeline_mocks):
 
 
 def test_pipeline_error_handling(full_pipeline_mocks):
-    """Erro em post_video → status 'failed', loop continua sem levantar."""
+    """Erro em post_video → TikTok marcado 'failed'; Instagram tenta independentemente."""
     full_pipeline_mocks.post_video.side_effect = Exception("TikTok API error")
     post_ids = runner_module.process_vod("https://twitch.tv/vod/999", "games")
-    assert post_ids == []
+    # TikTok failure placeholder present; Instagram may still succeed
+    assert any("tiktok_failed" in p for p in post_ids)
     statuses = [call.args[1] for call in full_pipeline_mocks.update_clip_status.call_args_list]
     assert "failed" in statuses
 

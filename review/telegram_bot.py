@@ -27,7 +27,7 @@ async def _run_review(
         update: Update, context: ContextTypes.DEFAULT_TYPE
     ) -> None:
         query = update.callback_query
-        parts = query.callback_data.split("_", 1)
+        parts = query.data.split("_", 1)
         action, cb_id = parts[0], int(parts[1])
         await query.answer()
         # Silently ignore late/unrecognised callbacks.
@@ -54,29 +54,29 @@ async def _run_review(
     await app.start()
     await app.updater.start_polling()
 
-    if os.path.isfile(video_path):
-        with open(video_path, "rb") as fh:
+    try:
+        if os.path.isfile(video_path) or video_path.startswith("http"):
             await app.bot.send_video(
                 chat_id=settings.TELEGRAM_CHAT_ID,
-                video=fh,
+                video=video_path,
                 caption=caption,
                 reply_markup=reply_markup,
             )
-    else:
-        await app.bot.send_message(
-            chat_id=settings.TELEGRAM_CHAT_ID,
-            text=caption,
-            reply_markup=reply_markup,
-        )
+        else:
+            await app.bot.send_message(
+                chat_id=settings.TELEGRAM_CHAT_ID,
+                text=caption,
+                reply_markup=reply_markup,
+            )
 
-    # Wait for a callback (or let timeout expire).
-    event = _pending_events[clip_id]
-    loop = asyncio.get_running_loop()
-    await loop.run_in_executor(None, lambda: event.wait(timeout_s))
-
-    await app.updater.stop()
-    await app.stop()
-    await app.shutdown()
+        # Wait for a callback (or let timeout expire).
+        event = _pending_events[clip_id]
+        loop = asyncio.get_running_loop()
+        await loop.run_in_executor(None, lambda: event.wait(timeout_s))
+    finally:
+        await app.updater.stop()
+        await app.stop()
+        await app.shutdown()
 
 
 def send_for_review(

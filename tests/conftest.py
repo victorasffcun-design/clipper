@@ -94,7 +94,7 @@ def mock_bot(monkeypatch):
         async def _deliver_callback(self, action: str, clip_id: int):
             update = MagicMock()
             update.callback_query = MagicMock()
-            update.callback_query.callback_data = f"{action}_{clip_id}"
+            update.callback_query.data = f"{action}_{clip_id}"
             update.callback_query.answer = AsyncMock()
             context = MagicMock()
             context.application = self

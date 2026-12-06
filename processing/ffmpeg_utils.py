@@ -23,7 +23,7 @@ def download_and_crop(url: str, start: float, end: float, channel: str) -> str:
     Returns:
         Caminho do arquivo processado.
     """
-    response = requests.get(url, stream=True)
+    response = requests.get(url, stream=True, timeout=30)
     response.raise_for_status()
 
     with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp:

@@ -29,6 +29,14 @@ def test_send_for_review_returns_approved_on_timeout(mock_bot):
 
 
 def test_expired_callback_does_not_crash(mock_bot):
-    """Callback que chega com clip_id errado (late) não lança exceção."""
+    """Callback com clip_id errado (late) não bloqueia — auto-aprova por timeout."""
     mock_bot.simulate_late_callback()
-    # Não lança — apenas verifica que a chamada ao método não estoura
+    result = telegram_bot.send_for_review(
+        clip_id=1,
+        video_path="http://cdn/x.mp4",
+        title="Test",
+        score=75.0,
+        channel="ufc",
+        timeout_s=1,
+    )
+    assert result == "approved"

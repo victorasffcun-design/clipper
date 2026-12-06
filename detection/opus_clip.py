@@ -16,7 +16,7 @@ def _headers() -> dict:
 
 def submit_vod(url: str) -> str:
     """Envia o VOD para a Opus Clip e retorna o job_id."""
-    response = requests.post(API_BASE, json={"video_url": url}, headers=_headers())
+    response = requests.post(API_BASE, json={"video_url": url}, headers=_headers(), timeout=30)
     response.raise_for_status()
     return response.json()["job_id"]
 
@@ -25,7 +25,7 @@ def poll_job(job_id: str, timeout_s: int = 300) -> list[dict]:
     """Consulta o job a cada 10s até ficar pronto; retorna clips por score desc."""
     deadline = time.monotonic() + timeout_s
     while True:
-        response = requests.get(f"{API_BASE}/{job_id}", headers=_headers())
+        response = requests.get(f"{API_BASE}/{job_id}", headers=_headers(), timeout=30)
         response.raise_for_status()
         body = response.json()
         if body["status"] == "done":
