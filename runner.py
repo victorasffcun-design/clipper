@@ -159,7 +159,7 @@ def process_vod(url: str, channel: str) -> list[str]:
                 post_ids.append(f"tiktok_failed:{clip_id}")
 
             try:
-                ig_id = instagram.post_reel(video_path, clip["title"], channel)
+                ig_id = instagram.post_reel(_local_to_url(video_path), clip["title"], channel)
                 store.save_post(clip_id, "instagram", ig_id)
                 store.update_clip_status(clip_id, "posted")
                 if tiktok_id:
@@ -234,13 +234,37 @@ async def _handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 # Entrypoint
 # ──────────────────────────────────────────────────────────────────────────────
 
+PUBLIC_BASE_URL = "https://victor-clipper.ih9bsx.easypanel.host"
+
+
+def _local_to_url(video_path: str) -> str:
+    """Converte caminho local em URL pública servida pelo próprio runner."""
+    rel = Path(video_path).relative_to(settings.CLIPS_DIR)
+    return f"{PUBLIC_BASE_URL}/clips/{rel.as_posix()}"
+
+
 if __name__ == "__main__":
-    # Health check HTTP em :8080
+    # Servidor HTTP: health check + serve arquivos de /app/clips/
     class _Health(BaseHTTPRequestHandler):
         def do_GET(self):
-            self.send_response(200)
-            self.end_headers()
-            self.wfile.write(b"OK")
+            if self.path.startswith("/clips/"):
+                rel = self.path[len("/clips/"):]
+                file_path = Path(settings.CLIPS_DIR) / rel
+                if file_path.is_file():
+                    self.send_response(200)
+                    self.send_header("Content-Type", "video/mp4")
+                    self.send_header("Content-Length", str(file_path.stat().st_size))
+                    self.end_headers()
+                    with open(file_path, "rb") as f:
+                        self.wfile.write(f.read())
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+            else:
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"OK")
+
         def log_message(self, *a):
             pass
 
