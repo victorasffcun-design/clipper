@@ -58,7 +58,8 @@ def fetch_clips(project_id: str) -> list[dict]:
         timeout=30,
     )
     response.raise_for_status()
-    return response.json()
+    body = response.json()
+    return body["data"] if isinstance(body, dict) else body
 
 
 def get_clips(url: str, max_clips: int = 3) -> list[dict]:
