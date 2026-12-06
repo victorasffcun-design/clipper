@@ -4,7 +4,10 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-import whisper
+try:
+    import whisper as _whisper
+except ImportError:
+    _whisper = None
 
 
 def _segments_to_srt(segments: list[dict]) -> str:
@@ -43,7 +46,9 @@ def transcribe_and_burn(video_path: str, lang: str = "pt") -> str:
     out_path = str(p.parent / f"captioned_{p.name}")
 
     try:
-        model = whisper.load_model("base")
+        if _whisper is None:
+            return video_path
+        model = _whisper.load_model("base")
         result = model.transcribe(video_path, language=lang)
         segments = result["segments"]
 
